@@ -167,70 +167,109 @@ code{font-family:"IBM Plex Mono",monospace; font-size:11.5px; background:var(--s
   .verify{grid-template-columns:1fr}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style><style>
+/* --- v2: Wntプローブ関連 --- */
+.probe-grid{display:grid; grid-template-columns:minmax(0,1fr) minmax(320px,1.15fr); gap:26px; align-items:start}
+.probe-list{display:grid; gap:1px; background:var(--line); border:1px solid var(--line-2)}
+.dr-tiles{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1px; background:var(--line); border:1px solid var(--line); margin-top:16px}
+.dr-tile{background:var(--surface); padding:10px 13px}
+.dr-tile .k{font-family:"IBM Plex Mono",monospace; font-size:10px; letter-spacing:.09em; text-transform:uppercase; color:var(--ink-3); line-height:1.5}
+.dr-tile .v{font-family:"IBM Plex Mono",monospace; font-size:19px; font-weight:500; margin-top:2px; font-variant-numeric:tabular-nums}
+.dr-tile .s{font-size:11px; color:var(--ink-3); line-height:1.5}
+.v-go{color:var(--go)} .v-warn{color:var(--warn)} .v-no{color:var(--nogo)}
+.hyp{border:1px solid var(--line-2); background:var(--surface-2); padding:13px 15px; margin-top:16px}
+.hyp h4{margin:0 0 6px; font-size:13px; font-weight:600}
+.hyp p{margin:0; font-size:12.5px; color:var(--ink-2); line-height:1.7}
+.reset-note{font-size:11.5px; color:var(--warn); margin-top:8px; font-family:"IBM Plex Mono",monospace}
+@media (max-width:900px){ .probe-grid{grid-template-columns:1fr} }
 </style>
 </head>
 <body>
 <div class="wrap">
 
 <header>
-  <div class="eyebrow">SUCSUC-DETECT 2026 &nbsp;/&nbsp; Simulation Console</div>
+  <div class="eyebrow">SUCSUC-DETECT 2026 &nbsp;/&nbsp; Simulation Console v2</div>
   <h1>NutriPulse&nbsp;AI &mdash; <span>細胞応答を読む栄養設計</span></h1>
-  <p class="lede">固定濃度・単一時点ではなく、<strong>投与量 &times; 投与時点 &times; 順序</strong>を経時応答から探索する。BCAA&ndash;Wnt系を題材に、測定 &rarr; 状態推定 &rarr; 次条件の選択 &rarr; 独立再検証の閉ループを操作できる形にした。</p>
+  <p class="lede">栄養条件（<strong>投与量 &times; 補充タイミング &times; 欠乏期間</strong>）を設計変数とし、<strong>Wnt刺激は測定のためのプローブとして固定</strong>する。時間軸の原点はWnt刺激時刻。栄養イベントは相対時刻で記述する。</p>
   <div class="sim-badge"><b>SIMULATED</b> 表示される数値はすべてモデル生成の合成データ。実測値ではない。</div>
 </header>
 
 <section>
-  <div class="sec-head"><span class="sec-num">01</span><h2>条件を定義する</h2></div>
-  <p class="sec-sub">素材と投与プロトコルを選ぶ。探索空間は 4濃度 &times; 4投与時点 &times; 3順序 = <strong>48条件</strong>。反復・対照を加えれば総当たりは現実的でない。</p>
+  <div class="sec-head"><span class="sec-num">01</span><h2>栄養条件を定義する</h2></div>
+  <p class="sec-sub">探索空間は 4投与量 &times; 4補充タイミング &times; 3欠乏期間 = <strong>48条件</strong>。補充タイミングの符号が投与順序を表す（負 = 補充&rarr;Wnt、0 = 同時、正 = Wnt&rarr;補充）。</p>
   <div class="ctl-grid">
     <div>
-      <span class="ctl-label">素材 / Material</span>
+      <span class="ctl-label">補充素材 / Material</span>
       <div class="mat-list" id="matList"></div>
     </div>
     <div>
       <span class="ctl-label">投与量 / Dose (mM)</span>
       <div class="seg" id="segDose"></div>
-      <span class="ctl-label" style="margin-top:18px">投与時点 / 欠乏開始からの補充時刻 (h)</span>
-      <div class="seg" id="segTime"></div>
-      <span class="ctl-label" style="margin-top:18px">順序 / Order</span>
-      <div class="seg" id="segOrder"></div>
+      <span class="ctl-label" style="margin-top:18px">補充タイミング / Wnt刺激を 0 とした相対時刻 (h)</span>
+      <div class="seg" id="segDt"></div>
+      <span class="ctl-label" style="margin-top:18px">欠乏期間 / 欠乏開始 &rarr; Wnt刺激 (h)</span>
+      <div class="seg" id="segTdep"></div>
     </div>
   </div>
   <div style="margin-top:22px">
-    <span class="ctl-label">プロトコル / Timeline</span>
+    <span class="ctl-label">プロトコル / Timeline（0 = Wnt刺激）</span>
     <div class="panel" style="padding:16px 20px"><svg id="tl" viewBox="0 0 620 92" role="img" aria-label="投与プロトコルのタイムライン"></svg></div>
   </div>
 </section>
 
 <section>
-  <div class="sec-head"><span class="sec-num">02</span><h2>Wnt応答を経時測定する</h2></div>
-  <p class="sec-sub">単一終点なら同じ値に見える条件でも、立ち上がり・持続・回復の履歴は異なる。縦軸は正常培地のピークを100とした相対発光量。</p>
+  <div class="sec-head"><span class="sec-num">02</span><h2>Wntプローブを決める</h2></div>
+  <p class="sec-sub">Wnt刺激は設計変数ではなく<strong>測定のためのプローブ</strong>。刺激手段・作用濃度・曝露様式を先に固定しないと、栄養条件の探索が成立しない。作用濃度は正常培地のEC50を1とした倍数で指定する。</p>
+  <div class="probe-grid">
+    <div>
+      <span class="ctl-label">刺激手段 / Probe</span>
+      <div class="probe-list" id="probeList"></div>
+      <span class="ctl-label" style="margin-top:18px">作用濃度 / &times; EC50（正常培地）</span>
+      <div class="seg" id="segW"></div>
+      <div class="ax" id="wAbs" style="justify-content:flex-start; margin-top:6px; font-size:10.5px"></div>
+      <span class="ctl-label" style="margin-top:18px">曝露様式 / Exposure</span>
+      <div class="seg" id="segExpo"></div>
+      <div class="reset-note" id="resetNote" hidden>プローブ設定を変更したため、探索を初期化しました（測定条件が変わるとデータは引き継げない）。</div>
+      <div class="dr-tiles" id="drTiles"></div>
+    </div>
+    <div>
+      <div class="panel"><svg id="dr" viewBox="0 0 700 368" role="img" aria-label="Wnt用量反応曲線"></svg></div>
+      <div class="legend" id="drLegend"></div>
+      <div class="hyp" id="hypBox"></div>
+      <div class="act"><button class="btn" id="bIdent">識別濃度で追加測定する</button></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head"><span class="sec-num">03</span><h2>Wnt応答を経時測定する</h2></div>
+  <p class="sec-sub">横軸は Wnt刺激を 0 とした相対時刻。全条件で読み出しの起点が揃うため、立ち上がり・持続・回復を直接比較できる。</p>
   <div class="chart-row">
     <div>
       <div class="panel"><svg id="curves" viewBox="0 0 700 330" role="img" aria-label="Wntレポーター応答の経時変化"></svg></div>
       <div class="legend" id="legend"></div>
     </div>
     <div>
-      <div class="sec-head" style="margin-bottom:10px"><span class="sec-num">03</span><h2 style="font-size:16px">状態推定</h2></div>
+      <div class="sec-head" style="margin-bottom:10px"><span class="sec-num">04</span><h2 style="font-size:16px">状態推定</h2></div>
       <div class="metrics" id="metrics"></div>
-      <p class="note" style="margin-top:12px">持続応答スコアは刺激後12&ndash;48hのAUCを正常培地対照で正規化した値。以降の探索はこの指標を目的関数とする。</p>
+      <p class="note" style="margin-top:12px">持続応答スコアは刺激後12&ndash;48hのAUCを<strong>同一プローブ条件の正常培地</strong>で正規化した値。以降の探索はこの指標を目的関数とする。</p>
     </div>
   </div>
 </section>
 
 <section>
-  <div class="sec-head"><span class="sec-num">04</span><h2>動的応答マップ</h2></div>
-  <p class="sec-sub">48条件の持続応答スコア。実線の枠 <b>=</b> 測定済み、破線 <b>=</b> AIによる推定。セルをクリックすると 01 のプロトコルに反映される。</p>
+  <div class="sec-head"><span class="sec-num">05</span><h2>動的応答マップ</h2></div>
+  <p class="sec-sub">48条件の持続応答スコア。実線の枠 <b>=</b> 測定済み、破線 <b>=</b> AIによる推定。セルをクリックすると 01 のプロトコルに反映される。作用濃度を飽和側にすると感受性の低下が読み出せなくなり、<strong>本来は回復していない条件まで「回復した」ように見える</strong>（非回復域が減る）。</p>
   <div class="maps" id="maps"></div>
   <div class="map-foot">
-    <div class="scale"><span class="mono" style="font-size:11px">40</span><div class="bar" id="scaleBar"></div><span class="mono" style="font-size:11px">140</span><span style="margin-left:4px">持続応答スコア (対照=100)</span></div>
-    <div><span class="chip go" id="mapGo">&mdash;</span> 推奨域 &ge;115</div>
-    <div><span class="chip nogo" id="mapNo">&mdash;</span> 除外域 &lt;90</div>
+    <div class="scale"><span class="mono" style="font-size:11px">40</span><div class="bar" id="scaleBar"></div><span class="mono" style="font-size:11px">140</span><span style="margin-left:4px">持続応答スコア（同一プローブの正常培地=100）</span></div>
+    <div><span class="chip go" id="mapGo">&mdash;</span> 回復域 &ge;100</div>
+    <div><span class="chip nogo" id="mapNo">&mdash;</span> 非回復域 &lt;85</div>
   </div>
 </section>
 
 <section>
-  <div class="sec-head"><span class="sec-num">05</span><h2>AIが次に試す条件を選ぶ</h2></div>
+  <div class="sec-head"><span class="sec-num">06</span><h2>AIが次に試す条件を選ぶ</h2></div>
   <p class="sec-sub">測定済み条件からガウス過程で応答面と不確実性を推定し、期待改善（EI）と情報価値（&sigma;）から次の条件を提案する。最大値だけを追わず、仮説を識別できる条件も選ぶ。</p>
   <div class="stats" id="stats"></div>
   <div class="panel" style="padding:0 4px">
@@ -249,7 +288,7 @@ code{font-family:"IBM Plex Mono",monospace; font-size:11.5px; background:var(--s
 </section>
 
 <section>
-  <div class="sec-head"><span class="sec-num">06</span><h2>独立に再検証する</h2></div>
+  <div class="sec-head"><span class="sec-num">07</span><h2>独立に再検証する</h2></div>
   <p class="sec-sub">最良条件を別ウェル・別日で反復し、日間差を含めた再現性を確認する。ここまで揃って初めて Go / No-Go の根拠になる。</p>
   <div class="verify">
     <div>
@@ -260,7 +299,7 @@ code{font-family:"IBM Plex Mono",monospace; font-size:11.5px; background:var(--s
     </div>
     <div>
       <div class="metrics" id="deliver"></div>
-      <p class="note" style="margin-top:12px">これがPoCの納品物にあたる：動的応答マップ、推奨・除外条件、再現性とQC、次段階の検証計画。</p>
+      <p class="note" style="margin-top:12px">これがPoCの納品物にあたる：プローブの妥当性、動的応答マップ、回復・非回復条件、再現性とQC、次段階の検証計画。</p>
     </div>
   </div>
 </section>
@@ -268,16 +307,16 @@ code{font-family:"IBM Plex Mono",monospace; font-size:11.5px; background:var(--s
 <footer>
   <div class="foot-grid">
     <div>
+      <h3>Wntプローブの扱い</h3>
+      <p>刺激時刻を時間軸の原点に固定し、栄養イベントを相対時刻で設計する。作用濃度は正常培地EC50の倍数で指定。<strong>飽和濃度では天井効果で栄養条件の差が潰れる</strong>ため、弁別可能性（差÷ばらつき）が最大になる濃度を選ぶ。曝露様式（持続／パルス）も持続応答の読み出しを変える。</p>
+    </div>
+    <div>
+      <h3>Emax低下と EC50シフトは単一濃度では区別できない</h3>
+      <p>栄養状態は「応答能力（Emax）」と「感受性（EC50）」の両方を変えうるが、1濃度の測定値からは両者が区別できない。両仮説が同じ値を与えるため、<strong>両者が最も乖離する濃度で追加測定する</strong>のが反証型の実験選択にあたる。</p>
+    </div>
+    <div>
       <h3>このデモの中身</h3>
-      <p>細胞内バリン量 <code>V(t)</code>、そこから決まる持続応答能 <code>C(t)</code>（低下は速く回復は遅い履歴依存）、欠乏の深さに応じた補充後のリバウンド、高用量側の頭打ちを組み合わせた現象論モデルで応答曲線を生成している。観測にはCV約7%の測定誤差と日間差を加えている。</p>
-    </div>
-    <div>
-      <h3>探索アルゴリズム</h3>
-      <p>3次元（用量・投与時点・順序）上のガウス過程回帰（ARB-RBFカーネル）＋期待改善。獲得関数は <code>EI + 0.35&sigma;</code>。&sigma; 項が仮説識別のための情報価値に対応する。</p>
-    </div>
-    <div>
-      <h3>実装との対応</h3>
-      <p>01 条件の定義 / 02 経時測定 / 03 状態推定 / 04 次条件の選択 / 05 独立再検証 &mdash; 事業計画の5工程をそのままUIの章立てにしている。実測系（ST2細胞 + Wntレポーター）に差し替えれば同じ構造で動く。</p>
+      <p>細胞内バリン量 <code>V(t)</code>、持続応答能 <code>C(t)</code>（低下は速く回復は遅い）、欠乏の深さに応じたリバウンド、長期欠乏による不可逆的低下、刺激時点の栄養状態によるEC50右シフト、高用量側の頭打ちを組み合わせた現象論モデル。観測にはCV約7%の測定誤差と日間差を加えている。</p>
     </div>
   </div>
   <p style="margin-top:22px; color:var(--ink-3)">NutriPulse AI &mdash; SUCSUC-DETECT 2026 応募プランのプロトタイプ。掲載データは合成データであり、実験結果ではない。</p>
@@ -288,11 +327,14 @@ code{font-family:"IBM Plex Mono",monospace; font-size:11.5px; background:var(--s
 (function(){
 "use strict";
 /* ============================================================
-   1. 細胞応答モデル（現象論・合成データ生成）
-   V(t) 細胞内バリン量 → C(t) 持続応答能（低下は速く回復は遅い）
-   欠乏の深さに応じたリバウンド、高用量側の頭打ちを含む
+   1. モデル（現象論・合成データ生成）
+   栄養: V(t) 細胞内バリン量 → Ce(t) 応答能（履歴依存＋リバウンド＋不可逆低下）
+   プローブ: Wnt占有率 O = conc^h/(EC50_eff^h + conc^h)
+             EC50_eff は刺激時点の栄養状態で右シフトする（＝感受性の低下）
+             Ce は応答能そのもの（＝Emaxの低下）
+   → 1濃度では Emax低下 と EC50シフト を区別できない
    ============================================================ */
-var DT=0.5, TEND=96, NS=Math.round(TEND/DT)+1, SCALE=1;
+var DT=0.5, TEND=100, NS=Math.round(TEND/DT)+1, SCALE=1, HILL=1.6;
 var MAT={
   val:{name:"L-バリン", tag:"BCAA / 栄養入力", pot:1.00, lag:0, dtox:3.6,
        note:"欠乏でWnt持続応答が選択的に低下する。本プランの一次実証系。"},
@@ -303,10 +345,18 @@ var MAT={
   ile:{name:"L-イソロイシン", tag:"特異性対照", pot:0.05, lag:0, dtox:4.0,
        note:"同上。回復が起きなければ除外条件として納品される。"}
 };
-var DOSES=[0.25,0.5,1,2], TSUPS=[6,12,18,24];
-var ORDERS=[{k:"pre",label:"補充 → Wnt刺激",short:"補充→Wnt",off:6},
-            {k:"co", label:"同時",          short:"同時",     off:0},
-            {k:"post",label:"Wnt刺激 → 補充",short:"Wnt→補充",off:-6}];
+var PROBES={
+  wnt3a:{name:"Wnt3a 精製蛋白", tag:"受容体レベル", ec50:30, unit:"ng/mL", kappa:1.8, toxM:100,
+         note:"受容体から下流まで通して見る。栄養状態による感受性変化（EC50シフト）が現れる。ロット間差が大きく、同一ロットの確保が前提。"},
+  chir:{name:"CHIR99021（GSK3β阻害）", tag:"下流レベル", ec50:3, unit:"µM", kappa:0.45, toxM:6,
+        note:"定量性・再現性・可逆性に優れるが受容体より下流を叩くため、栄養による感受性変化をほぼ飛ばす。高倍率では細胞毒性。"}
+};
+var EXPO={cont:{label:"持続曝露", tau:1e9, note:"刺激を維持する"},
+          pulse:{label:"6h パルス", tau:6, note:"6h後に洗浄・除去する"}};
+var DOSES=[0.25,0.5,1,2];        /* 補充用量 mM */
+var DTS=[-12,-6,0,6];            /* 補充タイミング（Wnt刺激=0）h */
+var TDEPS=[12,24,36];            /* 欠乏期間 h */
+var WMULT=[0.1,0.3,1,3,10,30];   /* 作用濃度（×EC50） */
 
 function hill(v){var x=Math.pow(Math.max(v,0),2.5); return (x/(0.1143+x))/0.8974;}
 function fastK(u){return Math.exp(-u/5)-Math.exp(-u/0.9);}
@@ -314,68 +364,77 @@ function slowK(u){return (1-Math.exp(-u/4))*Math.exp(-u/40);}
 var FN=1,SN=1;
 (function(){var f=0,s=0,u;for(u=0;u<=60;u+=0.05){f=Math.max(f,fastK(u));s=Math.max(s,slowK(u));}FN=f;SN=s;})();
 
-function simulate(matKey,dose,tsup,tw,deprived){
-  var m=MAT[matKey], R=new Float64Array(NS), Ce=new Float64Array(NS), Ca=new Float64Array(NS), Va=new Float64Array(NS);
+/* --- 栄養側の状態（プローブに依存しない） --- */
+function core(matKey,dose,dtSup,tdep,deprived){
+  var m=MAT[matKey], Ce=new Float64Array(NS), Va=new Float64Array(NS);
   var v=1,S=0,c=1,dam=0,rel=false,vmin=1,trep=-1,i,t,tar,pr,ceil;
-  var relT=tsup+m.lag;
+  var relT=tdep+dtSup+m.lag;                    /* 補充が効き始める絶対時刻 */
   for(i=0;i<NS;i++){
     t=i*DT;
     if(deprived){
       if(!rel && dose>0 && t>=relT){S+=dose;rel=true;}
       v=Math.max(0.05,Math.min(1.25, v+(-0.111*(v-0.12)+0.30*S*m.pot)*DT));
       S*=(1-0.06*DT);
-      dam+=0.10*Math.max(0,0.35-v)*DT;           /* 長期の深い欠乏による不可逆的な低下 */
+      dam+=0.10*Math.max(0,0.35-v)*DT;          /* 長期の深い欠乏による不可逆的な低下 */
     }
     Va[i]=v;
     if(trep<0){ vmin=Math.min(vmin,v); if(rel&&v>=0.80) trep=t; }
     tar=hill(v);
-    c+=(tar-c)*(tar>c?0.10:0.35)*DT;             /* 低下は速く、回復は遅い */
-    Ca[i]=c;
+    c+=(tar-c)*(tar>c?0.10:0.35)*DT;            /* 低下は速く、回復は遅い */
     ceil=1-Math.min(0.45,dam);
-    pr=(trep>=0&&t>trep)?1+1.60*(1-vmin)*Math.exp(-(t-trep)/26):1;  /* 欠乏が深いほど大きい補充後リバウンド */
+    pr=(trep>=0&&t>trep)?1+1.60*(1-vmin)*Math.exp(-(t-trep)/26):1;  /* 補充後リバウンド */
     Ce[i]=Math.min(1.60,c*ceil*pr);
   }
-  var tox=1/(1+Math.pow(dose/m.dtox,2));
-  var gate=0.35+0.65*Math.min(1.15,Ce[Math.min(NS-1,Math.round(tw/DT))]); /* 刺激時点の栄養状態が持続応答の立ち上がりを決める */
-  var u;
-  for(i=0;i<NS;i++){
-    t=i*DT;
-    if(t<tw){R[i]=0;continue;}
-    u=t-tw;
-    R[i]=SCALE*tox*(0.45*fastK(u)/FN+0.75*slowK(u)/SN*Ce[i]*gate);
-  }
-  return {R:R,V:Va,C:Ca,Ce:Ce,tw:tw,vmin:vmin,trep:trep,gate:gate};
+  return {Ce:Ce,V:Va,tstim:tdep,i0:Math.round(tdep/DT),vmin:vmin,trep:trep,dose:dose,mat:matKey};
 }
-function metrics(sim){
-  var i0=Math.round(sim.tw/DT),i,u,peak=0,auc=0,auc12=0,thalf=null,dur=0;
-  for(i=i0;i<NS;i++){u=i*DT-sim.tw; if(u>48)break; if(sim.R[i]>peak)peak=sim.R[i]; auc+=sim.R[i]*DT; if(u>=12)auc12+=sim.R[i]*DT;}
-  for(i=i0;i<NS;i++){u=i*DT-sim.tw; if(u>48)break; if(sim.R[i]>=0.5*peak){ if(thalf===null)thalf=u; dur+=DT; }}
+/* --- プローブを当てた応答 --- */
+function resp(cr,probeKey,wm,expoKey){
+  var P=PROBES[probeKey], E=EXPO[expoKey], i0=cr.i0;
+  var Cstim=cr.Ce[i0];
+  var ec50e=P.ec50*(1+P.kappa*(1-Math.min(1,Cstim)));   /* 感受性の低下 = EC50右シフト */
+  var conc=wm*P.ec50;
+  var Ob=Math.pow(conc,HILL)/(Math.pow(ec50e,HILL)+Math.pow(conc,HILL));
+  var ptox=1/(1+Math.pow(conc/(P.toxM*P.ec50),2));
+  var mtox=1/(1+Math.pow(cr.dose/MAT[cr.mat].dtox,2));
+  var R=new Float64Array(NS),i,u,O;
+  for(i=i0;i<NS;i++){
+    u=(i-i0)*DT;
+    O=(u<=E.tau)?Ob:Ob*Math.exp(-(u-E.tau)/2);
+    R[i]=SCALE*ptox*mtox*O*(0.45*fastK(u)/FN+0.75*slowK(u)/SN*cr.Ce[i]);
+  }
+  return {R:R,i0:i0,ec50e:ec50e,conc:conc,Ob:Ob,Cstim:Cstim,ptox:ptox};
+}
+function metrics(rs){
+  var i,u,peak=0,auc=0,auc12=0,thalf=null,dur=0;
+  for(i=rs.i0;i<NS;i++){u=(i-rs.i0)*DT; if(u>48)break; if(rs.R[i]>peak)peak=rs.R[i]; auc+=rs.R[i]*DT; if(u>=12)auc12+=rs.R[i]*DT;}
+  for(i=rs.i0;i<NS;i++){u=(i-rs.i0)*DT; if(u>48)break; if(rs.R[i]>=0.5*peak){ if(thalf===null)thalf=u; dur+=DT; }}
   return {peak:peak,auc:auc,auc12:auc12,thalf:thalf===null?0:thalf,dur:dur};
 }
-/* 正常培地対照でスケールを決める */
-var CTRL=simulate("val",0,999,24,false);
-SCALE=100/metrics(CTRL).peak;
-CTRL=simulate("val",0,999,24,false);
-var CTRLM=metrics(CTRL);
-var DEPR=simulate("val",0,999,24,true);
+/* 基準：正常培地・Wnt3a飽和・持続曝露のピークを100とする */
+var CTRLCACHE={};
+function ctrlCore(tdep){var k="c"+tdep; if(!CTRLCACHE[k])CTRLCACHE[k]=core("val",0,0,tdep,false); return CTRLCACHE[k];}
+(function(){ SCALE=100/metrics(resp(ctrlCore(24),"wnt3a",30,"cont")).peak; })();
+var AUCREF=metrics(resp(ctrlCore(24),"wnt3a",30,"cont")).auc12;   /* 絶対スケールの基準 */
 
-function condSim(mat,di,ti,oi){
-  var d=DOSES[di],ts=TSUPS[ti],o=ORDERS[oi];
-  return simulate(mat,d,ts,Math.max(0,ts+o.off),true);
-}
-function trueScore(mat,di,ti,oi){
-  return 100*metrics(condSim(mat,di,ti,oi)).auc12/CTRLM.auc12;
+function scoreOf(mat,di,dti,tdi,probe,wm,expo){
+  var cr=core(mat,DOSES[di],DTS[dti],TDEPS[tdi],true);
+  var ct=ctrlCore(TDEPS[tdi]);
+  return 100*metrics(resp(cr,probe,wm,expo)).auc12/metrics(resp(ct,probe,wm,expo)).auc12;
 }
 var TRUE={};
-function grid(mat){
-  if(TRUE[mat])return TRUE[mat];
-  var g=new Float64Array(48),di,ti,oi;
-  for(di=0;di<4;di++)for(ti=0;ti<4;ti++)for(oi=0;oi<3;oi++) g[di*12+ti*3+oi]=trueScore(mat,di,ti,oi);
-  TRUE[mat]=g; return g;
+function gridKey(){return st.mat+"|"+st.probe+"|"+st.wi+"|"+st.expo;}
+function grid(){
+  var k=gridKey(); if(TRUE[k])return TRUE[k];
+  var g=new Float64Array(48),di,dti,tdi;
+  for(di=0;di<4;di++)for(dti=0;dti<4;dti++)for(tdi=0;tdi<3;tdi++)
+    g[di*12+dti*3+tdi]=scoreOf(st.mat,di,dti,tdi,st.probe,WMULT[st.wi],st.expo);
+  TRUE[k]=g; return g;
 }
+/* 絶対応答（正常培地・Wnt3a飽和・持続 = 100）: 用量反応チャート用 */
+function absResp(cr,wm){ return 100*metrics(resp(cr,st.probe,wm,st.expo)).auc12/AUCREF; }
 
 /* ============================================================
-   2. ガウス過程回帰 + 期待改善（逐次実験設計）
+   2. ガウス過程回帰 + 期待改善
    ============================================================ */
 function chol(A){var n=A.length,L=[],i,j,k,s;
   for(i=0;i<n;i++)L.push(new Float64Array(n));
@@ -386,18 +445,17 @@ function fsolve(L,b){var n=L.length,x=new Float64Array(n),i,k,s;
   for(i=0;i<n;i++){s=b[i];for(k=0;k<i;k++)s-=L[i][k]*x[k];x[i]=s/L[i][i];}return x;}
 function bsolve(L,b){var n=L.length,x=new Float64Array(n),i,k,s;
   for(i=n-1;i>=0;i--){s=b[i];for(k=i+1;k<n;k++)s-=L[k][i]*x[k];x[i]=s/L[i][i];}return x;}
-var LS=[0.45,0.45,0.55];
-function kern(a,b){var s=0,i;for(i=0;i<3;i++){var d=(a[i]-b[i])/LS[i];s+=d*d;}return Math.exp(-0.5*s);}
-function nrm(di,ti,oi){return [di/3,ti/3,oi/2];}
-function gpFit(pts){
-  var n=pts.length,X=pts.map(function(p){return nrm(p.di,p.ti,p.oi);}),y=pts.map(function(p){return p.y;});
+var LS=[0.25,0.25,0.35];
+function kern(a,b){var s=0,i,d;for(i=0;i<3;i++){d=(a[i]-b[i])/LS[i];s+=d*d;}return Math.exp(-0.5*s);}
+function nrm(di,dti,tdi){return [di/3,dti/3,tdi/2];}
+function gpFit(pt){
+  var n=pt.length,X=pt.map(function(p){return nrm(p.di,p.dti,p.tdi);}),y=pt.map(function(p){return p.y;});
   var mean=y.reduce(function(a,b){return a+b;},0)/n, yc=y.map(function(v){return v-mean;});
   var sv=0;yc.forEach(function(v){sv+=v*v;});
-  var sig2=Math.max(sv/Math.max(1,n-1),36), noise=0.03*sig2+1e-6;
-  var K=[],i,j;
+  var sig2=Math.max(sv/Math.max(1,n-1),36), noise=0.03*sig2+1e-6, K=[],i,j;
   for(i=0;i<n;i++){K.push(new Float64Array(n));for(j=0;j<n;j++)K[i][j]=sig2*kern(X[i],X[j])+(i===j?noise:0);}
-  var L=chol(K), alpha=bsolve(L,fsolve(L,yc));
-  return {X:X,L:L,alpha:alpha,mean:mean,sig2:sig2};
+  var L=chol(K);
+  return {X:X,L:L,alpha:bsolve(L,fsolve(L,yc)),mean:mean,sig2:sig2};
 }
 function gpPred(g,x){
   var k=g.X.map(function(xi){return g.sig2*kern(x,xi);}),mu=g.mean,i;
@@ -409,296 +467,414 @@ function gpPred(g,x){
 function erf(x){var s=x<0?-1:1;x=Math.abs(x);var t=1/(1+0.3275911*x);
   return s*(1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-0.284496736)*t+0.254829592)*t*Math.exp(-x*x));}
 function Phi(z){return 0.5*(1+erf(z/Math.SQRT2));}
-function phi(z){return Math.exp(-0.5*z*z)/Math.sqrt(2*Math.PI);}
-function EI(mu,sd,best){var xi=1.0,z=(mu-best-xi)/sd;return (mu-best-xi)*Phi(z)+sd*phi(z);}
+function phid(z){return Math.exp(-0.5*z*z)/Math.sqrt(2*Math.PI);}
+function EI(mu,sd,best){var xi=1.0,z=(mu-best-xi)/sd;return (mu-best-xi)*Phi(z)+sd*phid(z);}
 
-/* 観測ノイズ（CV約7% + 日間差） */
+/* 観測ノイズ（CV約7% + 背景 + 日間差） */
 var seed=20260101;
 function rnd(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;}
 function randn(){return Math.sqrt(-2*Math.log(1-rnd()))*Math.cos(2*Math.PI*rnd());}
-function observe(mat,di,ti,oi,day){
-  var t=grid(mat)[di*12+ti*3+oi];
-  return Math.max(0,t*(1+0.07*randn())+(day?2.4*randn():1.2*randn()));
-}
+function noisy(v,day){return Math.max(0, v*(1+0.07*randn()) + (day?2.4:1.2)*randn());}
 
 /* ============================================================
    3. 状態
    ============================================================ */
-var SEEDS=[[0,0,1],[3,1,2],[1,3,0],[2,2,1]];
-var st={mat:"val",di:2,ti:2,oi:0,meas:{},revealed:false,foundAt:null,verify:null,day:0};
-function key(di,ti,oi){return di+"-"+ti+"-"+oi;}
+var SEEDS=[[0,0,1],[3,1,2],[1,3,0],[2,2,1],[3,0,0],[0,2,2]];
+var st={mat:"val",di:1,dti:2,tdi:1,probe:"wnt3a",wi:2,expo:"cont",
+        meas:{},revealed:false,foundAt:null,verify:null,ident:null,day:0,note:false};
+function key(a,b,c){return a+"-"+b+"-"+c;}
 function seedRuns(){
-  st.meas={};st.foundAt=null;st.verify=null;st.revealed=false;st.day=0;
-  SEEDS.forEach(function(s){ st.meas[key(s[0],s[1],s[2])]={di:s[0],ti:s[1],oi:s[2],y:observe(st.mat,s[0],s[1],s[2],false),reps:[]}; });
+  st.meas={};st.foundAt=null;st.verify=null;st.revealed=false;st.ident=null;st.day=0;
+  SEEDS.forEach(function(s){
+    st.meas[key(s[0],s[1],s[2])]={di:s[0],dti:s[1],tdi:s[2],y:noisy(grid()[s[0]*12+s[1]*3+s[2]],false)};
+  });
   checkFound();
 }
 function pts(){var a=[],k;for(k in st.meas)a.push(st.meas[k]);return a;}
 function bestPt(){var b=null;pts().forEach(function(p){if(!b||p.y>b.y)b=p;});return b;}
-function gridMax(){var g=grid(st.mat),m=0,i;for(i=0;i<48;i++)m=Math.max(m,g[i]);return m;}
+function gridMax(){var g=grid(),m=0,i;for(i=0;i<48;i++)m=Math.max(m,g[i]);return m;}
 function checkFound(){
   if(st.foundAt!==null)return;
-  var g=grid(st.mat),gm=gridMax(),b=null;
-  pts().forEach(function(p){var t=g[p.di*12+p.ti*3+p.oi];if(b===null||t>b)b=t;});
+  var g=grid(),gm=gridMax(),b=null;
+  pts().forEach(function(p){var t=g[p.di*12+p.dti*3+p.tdi];if(b===null||t>b)b=t;});
   if(b!==null&&b>=0.97*gm)st.foundAt=pts().length;
 }
-function measure(di,ti,oi){
-  var k=key(di,ti,oi);
-  if(st.meas[k]){st.meas[k].y=(st.meas[k].y+observe(st.mat,di,ti,oi,false))/2;}
-  else st.meas[k]={di:di,ti:ti,oi:oi,y:observe(st.mat,di,ti,oi,false),reps:[]};
+function measure(di,dti,tdi){
+  var k=key(di,dti,tdi),tv=grid()[di*12+dti*3+tdi];
+  if(st.meas[k])st.meas[k].y=(st.meas[k].y+noisy(tv,false))/2;
+  else st.meas[k]={di:di,dti:dti,tdi:tdi,y:noisy(tv,false)};
   checkFound(); render();
 }
+function probeChanged(){ st.note=true; seedRuns(); render(); }
 
 /* ============================================================
    4. 描画
    ============================================================ */
 var $=function(id){return document.getElementById(id);};
-function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e;}
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;}
 function f1(v){return v.toFixed(1);}
-function condLabel(di,ti,oi){return DOSES[di]+" mM / "+TSUPS[ti]+" h / "+ORDERS[oi].short;}
+function f2(v){return v.toFixed(2);}
+function sgn(v){return (v>0?"+":"")+v;}
+function condLabel(di,dti,tdi){return DOSES[di]+" mM / "+sgn(DTS[dti])+" h / 欠乏"+TDEPS[tdi]+"h";}
+function orderOf(dti){return DTS[dti]<0?"補充→Wnt":(DTS[dti]===0?"同時":"Wnt→補充");}
 
+function seg(id,items,cur,cb){
+  var c=$(id);c.innerHTML="";
+  items.forEach(function(it,i){
+    var b=el("button",null,it);b.type="button";b.setAttribute("aria-pressed",String(i===cur));
+    b.onclick=function(){cb(i);};c.appendChild(b);
+  });
+}
 function renderControls(){
   var ml=$("matList");ml.innerHTML="";
   Object.keys(MAT).forEach(function(k){
     var m=MAT[k],b=el("button","mat");b.type="button";b.setAttribute("aria-pressed",String(k===st.mat));
     var n=el("div","mat-n");n.appendChild(el("span",null,m.name));n.appendChild(el("span","mat-t",m.tag));
     b.appendChild(n);b.appendChild(el("div","mat-d",m.note));
-    b.onclick=function(){st.mat=k;seedRuns();render();};
+    b.onclick=function(){st.mat=k;st.note=false;seedRuns();render();};
     ml.appendChild(b);
   });
-  function seg(id,items,cur,cb){
-    var c=$(id);c.innerHTML="";
-    items.forEach(function(it,i){
-      var b=el("button",null,it);b.type="button";b.setAttribute("aria-pressed",String(i===cur));
-      b.onclick=function(){cb(i);};c.appendChild(b);
-    });
-  }
-  seg("segDose",DOSES.map(function(d){return String(d);}),st.di,function(i){st.di=i;render();});
-  seg("segTime",TSUPS.map(function(t){return t+" h";}),st.ti,function(i){st.ti=i;render();});
-  seg("segOrder",ORDERS.map(function(o){return o.short;}),st.oi,function(i){st.oi=i;render();});
+  var pl=$("probeList");pl.innerHTML="";
+  Object.keys(PROBES).forEach(function(k){
+    var p=PROBES[k],b=el("button","mat");b.type="button";b.setAttribute("aria-pressed",String(k===st.probe));
+    var n=el("div","mat-n");n.appendChild(el("span",null,p.name));n.appendChild(el("span","mat-t",p.tag));
+    b.appendChild(n);b.appendChild(el("div","mat-d",p.note));
+    b.onclick=function(){if(k!==st.probe){st.probe=k;probeChanged();}};
+    pl.appendChild(b);
+  });
+  seg("segDose",DOSES.map(String),st.di,function(i){st.di=i;render();});
+  seg("segDt",DTS.map(function(d){return sgn(d)+" h";}),st.dti,function(i){st.dti=i;render();});
+  seg("segTdep",TDEPS.map(function(t){return t+" h";}),st.tdi,function(i){st.tdi=i;render();});
+  seg("segW",WMULT.map(function(w){return "×"+w;}),st.wi,function(i){if(i!==st.wi){st.wi=i;probeChanged();}});
+  seg("segExpo",Object.keys(EXPO).map(function(k){return EXPO[k].label;}),
+      Object.keys(EXPO).indexOf(st.expo),function(i){var k=Object.keys(EXPO)[i];if(k!==st.expo){st.expo=k;probeChanged();}});
+  var P=PROBES[st.probe];
+  $("wAbs").textContent="実濃度換算 "+WMULT.map(function(w){
+    var v=w*P.ec50; return (v<1?v.toFixed(1):Math.round(v));}).join(" / ")+" "+P.unit+"（EC50 = "+P.ec50+" "+P.unit+" 想定）";
+  $("resetNote").hidden=!st.note;
 }
 
 function renderTimeline(){
-  var ts=TSUPS[st.ti],tw=Math.max(0,ts+ORDERS[st.oi].off),lag=MAT[st.mat].lag;
-  var X=function(t){return 14+(t/96)*580;},s="";
-  s+='<rect x="'+X(0)+'" y="44" width="'+(X(ts)-X(0))+'" height="18" fill="var(--plum)" fill-opacity="0.16"></rect>';
-  s+='<rect x="'+X(tw)+'" y="44" width="'+(X(Math.min(96,tw+48))-X(tw))+'" height="18" fill="var(--gold)" fill-opacity="0.20"></rect>';
-  s+='<line x1="'+X(0)+'" y1="62.5" x2="'+X(96)+'" y2="62.5" stroke="var(--line-2)" stroke-width="1"></line>';
-  [0,24,48,72,96].forEach(function(t){
+  var tdep=TDEPS[st.tdi],dt=DTS[st.dti],lag=MAT[st.mat].lag;
+  var X=function(t){return 14+((t+40)/90)*580;},s="";
+  s+='<rect x="'+X(-tdep)+'" y="44" width="'+(X(dt)-X(-tdep))+'" height="18" fill="var(--plum)" fill-opacity="0.16"></rect>';
+  s+='<rect x="'+X(0)+'" y="44" width="'+(X(48)-X(0))+'" height="18" fill="var(--gold)" fill-opacity="0.20"></rect>';
+  s+='<line x1="'+X(-40)+'" y1="62.5" x2="'+X(50)+'" y2="62.5" stroke="var(--line-2)" stroke-width="1"></line>';
+  [-36,-24,-12,0,12,24,36,48].forEach(function(t){
     s+='<line x1="'+X(t)+'" y1="62.5" x2="'+X(t)+'" y2="67" stroke="var(--line-2)" stroke-width="1"></line>';
-    s+='<text x="'+X(t)+'" y="80" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink-3)">'+t+'</text>';
+    s+='<text x="'+X(t)+'" y="80" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink-3)">'+(t>0?"+"+t:t)+'</text>';
   });
   function mark(t,label,y,col){
     s+='<line x1="'+X(t)+'" y1="'+(y+4)+'" x2="'+X(t)+'" y2="62" stroke="'+col+'" stroke-width="1.4"></line>';
     s+='<circle cx="'+X(t)+'" cy="62.5" r="3.2" fill="'+col+'"></circle>';
-    var anc=t>78?"end":(t<8?"start":"middle");
+    var anc=t>40?"end":(t<-34?"start":"middle");
     s+='<text x="'+X(t)+'" y="'+y+'" text-anchor="'+anc+'" font-family="IBM Plex Sans JP, sans-serif" font-size="10.5" fill="'+col+'">'+label+'</text>';
   }
-  mark(0,"欠乏開始",16,"var(--plum)");
-  mark(ts,"補充 "+DOSES[st.di]+" mM"+(lag?"（作用 +"+lag+"h）":""),34,"var(--teal)");
-  mark(tw,"Wnt刺激",16,"var(--gold)");
-  s+='<text x="'+X(96)+'" y="26" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--ink-3)">測定窓 48 h</text>';
-  s+='<text x="14" y="92" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--ink-3)">TIME (h)</text>';
+  mark(-tdep,"欠乏開始",16,"var(--plum)");
+  mark(dt,"補充 "+DOSES[st.di]+" mM"+(lag?"（作用 +"+lag+"h）":""),34,"var(--teal)");
+  mark(0,"Wnt刺激（t=0）",16,"var(--gold)");
+  if(st.expo==="pulse")s+='<line x1="'+X(6)+'" y1="40" x2="'+X(6)+'" y2="62" stroke="var(--gold)" stroke-width="1" stroke-dasharray="2 2"></line>'+
+    '<text x="'+(X(6)+4)+'" y="'+(46)+'" font-family="IBM Plex Mono, monospace" font-size="9" fill="var(--gold)">洗浄</text>';
+  s+='<text x="'+X(48)+'" y="26" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--ink-3)">測定窓 48 h</text>';
+  s+='<text x="14" y="92" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--ink-3)">RELATIVE TIME (h) &mdash; Wnt刺激 = 0</text>';
   $("tl").innerHTML=s;
 }
 
-function path(R,X,Y){
-  var d="",i,first=true;
-  for(i=0;i<NS;i+=2){var p=(first?"M":"L")+X(i*DT).toFixed(1)+" "+Y(R[i]).toFixed(1);d+=p;first=false;}
+/* --- 用量反応・仮説識別 --- */
+function drData(){
+  var tdep=TDEPS[st.tdi],P=PROBES[st.probe],i;
+  var cn=ctrlCore(tdep), cc=core(st.mat,DOSES[st.di],DTS[st.dti],tdep,true);
+  var ws=[],n=[],c=[];
+  for(i=0;i<=45;i++)ws.push(Math.pow(10,-1.52+i*3.52/45));
+  for(i=0;i<ws.length;i++){n.push(absResp(cn,ws[i]));c.push(absResp(cc,ws[i]));}
+  var ptox=function(w){return 1/(1+Math.pow(w/P.toxM,2));};
+  var emax0=0;for(i=0;i<ws.length;i++)emax0=Math.max(emax0,n[i]/ptox(ws[i]));
+  var wsel=WMULT[st.wi], nsel=absResp(cn,wsel), csel=absResp(cc,wsel);
+  /* 弁別可能性 D = |正常−条件| ÷ 想定ばらつき */
+  var D=[],dbest=-1,wD=wsel;
+  for(i=0;i<ws.length;i++){var d=Math.abs(n[i]-c[i])/(0.08*n[i]+1.5);D.push(d);if(d>dbest){dbest=d;wD=ws[i];}}
+  var dsel=Math.abs(nsel-csel)/(0.08*nsel+1.5);
+  /* 仮説A: Emax低下のみ / 仮説B: EC50右シフトのみ（どちらも選択濃度で同じ値を通る） */
+  var r=(csel/ptox(wsel))/emax0, A=null,B=null,wStar=null,sep=0,ec50B=null;
+  A=ws.map(function(w,j){return nsel>0?csel*(n[j]/nsel):0;});
+  if(r>0.02&&r<0.985){
+    ec50B=wsel*Math.pow((1-r)/r,1/HILL);
+    B=ws.map(function(w){return emax0*Math.pow(w,HILL)/(Math.pow(ec50B,HILL)+Math.pow(w,HILL))*ptox(w);});
+    for(i=0;i<ws.length;i++){var s=Math.abs(A[i]-B[i]);if(s>sep){sep=s;wStar=ws[i];}}
+  }
+  /* 各曲線のEC50（自らの最大値の半分を与える濃度） */
+  function ec50of(y){var mx=0,j;for(j=0;j<y.length;j++)mx=Math.max(mx,y[j]);
+    for(j=1;j<y.length;j++)if(y[j-1]<mx/2&&y[j]>=mx/2){
+      var t=(mx/2-y[j-1])/(y[j]-y[j-1]);return Math.pow(10,Math.log10(ws[j-1])+t*(Math.log10(ws[j])-Math.log10(ws[j-1])));}
+    return null;}
+  var emaxN=Math.max.apply(null,n), emaxC=Math.max.apply(null,c);
+  return {ws:ws,n:n,c:c,A:A,B:B,wsel:wsel,nsel:nsel,csel:csel,D:D,dsel:dsel,wD:wD,dbest:dbest,
+          wStar:wStar,sep:sep,ec50B:ec50B,ec50N:ec50of(n),ec50C:ec50of(c),emaxN:emaxN,emaxC:emaxC,
+          shift:resp(cc,st.probe,wsel,st.expo).ec50e/P.ec50, cc:cc};
+}
+function renderDR(){
+  var d=drData(),x0=58,x1=680,y0=20,y1=282;
+  var ymax=Math.max(110,Math.ceil(Math.max(d.emaxN,d.emaxC)/20)*20);
+  var LX=function(w){return x0+(Math.log10(w)+1.52)/3.52*(x1-x0);};
+  var Y=function(v){return y1-(Math.max(0,Math.min(v,ymax))/ymax)*(y1-y0);};
+  var s="",i;
+  for(i=0;i<=4;i++){var v=ymax*i/4;
+    s+='<line x1="'+x0+'" y1="'+Y(v)+'" x2="'+x1+'" y2="'+Y(v)+'" stroke="var(--grid)" stroke-width="1"></line>';
+    s+='<text x="'+(x0-9)+'" y="'+(Y(v)+4)+'" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink-3)">'+Math.round(v)+'</text>';}
+  [0.03,0.1,0.3,1,3,10,30,100].forEach(function(w){
+    s+='<line x1="'+LX(w)+'" y1="'+y0+'" x2="'+LX(w)+'" y2="'+y1+'" stroke="var(--grid)" stroke-width="1"></line>';
+    s+='<text x="'+LX(w)+'" y="'+(y1+18)+'" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink-3)">×'+w+'</text>';});
+  s+='<line x1="'+x0+'" y1="'+y1+'" x2="'+x1+'" y2="'+y1+'" stroke="var(--line-2)" stroke-width="1"></line>';
+  function pth(y){var t="",j;for(j=0;j<d.ws.length;j++)t+=(j?"L":"M")+LX(d.ws[j]).toFixed(1)+" "+Y(y[j]).toFixed(1);return t;}
+  if(d.B)s+='<path d="'+pth(d.B)+'" fill="none" stroke="var(--plum)" stroke-width="1.5" stroke-dasharray="5 4" stroke-opacity="0.85"></path>';
+  s+='<path d="'+pth(d.A)+'" fill="none" stroke="var(--ink-3)" stroke-width="1.5" stroke-dasharray="2 3"></path>';
+  s+='<path d="'+pth(d.n)+'" fill="none" stroke="var(--teal)" stroke-width="2.2"></path>';
+  s+='<path d="'+pth(d.c)+'" fill="none" stroke="var(--gold)" stroke-width="2.6"></path>';
+  /* 選択濃度 */
+  s+='<line x1="'+LX(d.wsel)+'" y1="'+y0+'" x2="'+LX(d.wsel)+'" y2="'+y1+'" stroke="var(--gold)" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.75"></line>';
+  s+='<circle cx="'+LX(d.wsel)+'" cy="'+Y(d.nsel)+'" r="3.4" fill="var(--teal)"></circle>';
+  s+='<circle cx="'+LX(d.wsel)+'" cy="'+Y(d.csel)+'" r="3.4" fill="var(--gold)"></circle>';
+  s+='<text x="'+(LX(d.wsel)+5)+'" y="'+(y0+11)+'" font-family="IBM Plex Sans JP, sans-serif" font-size="10.5" fill="var(--gold)">作用濃度 ×'+d.wsel+'</text>';
+  /* 推奨濃度（弁別可能性 最大） */
+  s+='<polygon points="'+(LX(d.wD)-4)+','+(y1+5)+' '+(LX(d.wD)+4)+','+(y1+5)+' '+LX(d.wD)+','+(y1-1)+'" fill="var(--go)"></polygon>';
+  s+='<text x="'+LX(d.wD)+'" y="'+(y1+32)+'" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--go)">推奨 ×'+(d.wD<1?d.wD.toFixed(2):d.wD.toFixed(1))+'</text>';
+  if(d.wStar){
+    s+='<polygon points="'+(LX(d.wStar)-4)+','+(y1+5)+' '+(LX(d.wStar)+4)+','+(y1+5)+' '+LX(d.wStar)+','+(y1-1)+'" fill="var(--plum)"></polygon>';
+    s+='<text x="'+LX(d.wStar)+'" y="'+(y1+44)+'" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--plum)">識別 ×'+(d.wStar<1?d.wStar.toFixed(2):d.wStar.toFixed(1))+'</text>';
+  }
+  s+='<text x="'+x0+'" y="'+(y1+58)+'" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink-3)">作用濃度（×EC50, log）</text>';
+  s+='<text x="'+(x0-9)+'" y="'+(y0-6)+'" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink-3)">応答</text>';
+  $("dr").innerHTML=s;
+  $("drLegend").innerHTML=
+    '<span><i style="border-top-color:var(--teal)"></i>正常培地</span>'+
+    '<span><i style="border-top-color:var(--gold)"></i>現在の栄養条件</span>'+
+    '<span><i style="border-top-color:var(--ink-3);border-top-style:dotted"></i>仮説A：Emax低下のみ</span>'+
+    (d.B?'<span><i style="border-top-color:var(--plum);border-top-style:dashed"></i>仮説B：EC50右シフトのみ</span>':'')+
+    '<span style="color:var(--ink-3)">縦軸 = 正常培地・Wnt3a飽和・持続曝露を100とした応答</span>';
+  var dcls=d.dsel>=3?"v-go":(d.dsel>=1.5?"v-warn":"v-no");
+  var h="";
+  h+='<div class="dr-tile"><div class="k">EC50 シフト</div><div class="v">×'+f2(d.shift)+'</div><div class="s">刺激時点の栄養状態による感受性の低下</div></div>';
+  h+='<div class="dr-tile"><div class="k">Emax 比（条件/正常）</div><div class="v">'+f2(d.emaxC/d.emaxN)+'</div><div class="s">応答能力そのものの変化</div></div>';
+  h+='<div class="dr-tile"><div class="k">弁別可能性 D</div><div class="v '+dcls+'">'+f1(d.dsel)+'</div><div class="s">|正常−条件| ÷ 想定ばらつき。<br>最大は ×'+(d.wD<1?d.wD.toFixed(2):d.wD.toFixed(1))+' で D='+f1(d.dbest)+'</div></div>';
+  h+='<div class="dr-tile"><div class="k">この濃度での応答</div><div class="v">'+f1(d.csel)+'</div><div class="s">正常培地は '+f1(d.nsel)+'</div></div>';
+  $("drTiles").innerHTML=h;
+  var hb="";
+  if(!d.B){
+    hb='<h4>仮説の識別</h4><p>この条件では応答が正常培地のEmaxに達しているため、<b>EC50右シフトだけでは説明できません</b>（感受性低下では対照を超えられない）。補充後のリバウンドが応答能そのものを押し上げていることを示します。</p>';
+  }else{
+    hb='<h4>この1濃度では、2つの仮説が区別できない</h4>'+
+       '<p><b>仮説A（Emax低下のみ）</b>と<b>仮説B（EC50右シフトのみ）</b>は、作用濃度 ×'+d.wsel+' で<b>まったく同じ値（'+f1(d.csel)+'）</b>を与えます。'+
+       '両者が最も乖離するのは <b>×'+(d.wStar<1?d.wStar.toFixed(2):d.wStar.toFixed(1))+'</b>（差 '+f1(d.sep)+' ポイント）。ここで1点追加測定すれば区別できます。</p>';
+    if(st.ident)hb+='<p style="margin-top:8px"><span class="chip '+st.ident.cls+'">'+st.ident.verdict+'</span> '+st.ident.text+'</p>';
+  }
+  $("hypBox").innerHTML=hb;
+  $("bIdent").disabled=!d.B;
+  $("bIdent").style.opacity=d.B?"1":"0.4";
   return d;
 }
+
+/* --- 経時応答 --- */
+function curOf(mat,di,dti,tdi){return core(mat,DOSES[di],DTS[dti],TDEPS[tdi],true);}
 function renderCurves(){
-  var x0=56,x1=686,y0=22,y1=276,YMAX=165;
-  var X=function(t){return x0+(t/96)*(x1-x0);},Y=function(v){return y1-(Math.min(v,YMAX)/YMAX)*(y1-y0);};
-  var cur=condSim(st.mat,st.di,st.ti,st.oi),s="";
-  [0,40,80,120,160].forEach(function(v){
+  var tdep=TDEPS[st.tdi],w=WMULT[st.wi];
+  var rn=resp(ctrlCore(tdep),st.probe,w,st.expo);
+  var rd=resp(core(st.mat,0,DTS[st.dti],tdep,true),st.probe,w,st.expo);
+  var rc=resp(curOf(st.mat,st.di,st.dti,st.tdi),st.probe,w,st.expo);
+  var b=bestPt(),rb=null;
+  if(b&&key(b.di,b.dti,b.tdi)!==key(st.di,st.dti,st.tdi))
+    rb=resp(curOf(st.mat,b.di,b.dti,b.tdi),st.probe,w,st.expo);
+  var pk=Math.max(metrics(rn).peak,metrics(rd).peak,metrics(rc).peak,rb?metrics(rb).peak:0);
+  var ymax=Math.max(60,Math.ceil(pk*1.15/20)*20);
+  var x0=56,x1=686,y0=22,y1=276;
+  var X=function(u){return x0+((u+40)/88)*(x1-x0);},Y=function(v){return y1-(Math.min(v,ymax)/ymax)*(y1-y0);};
+  function pth(rs){var t="",j,first=true;
+    for(j=Math.max(0,rs.i0-80);j<NS;j+=2){var u=(j-rs.i0)*DT; if(u>48)break;
+      t+=(first?"M":"L")+X(u).toFixed(1)+" "+Y(rs.R[j]).toFixed(1);first=false;}
+    return t;}
+  var s="",i;
+  for(i=0;i<=4;i++){var v=ymax*i/4;
     s+='<line x1="'+x0+'" y1="'+Y(v)+'" x2="'+x1+'" y2="'+Y(v)+'" stroke="var(--grid)" stroke-width="1"></line>';
-    s+='<text x="'+(x0-9)+'" y="'+(Y(v)+4)+'" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink-3)">'+v+'</text>';
-  });
-  [0,24,48,72,96].forEach(function(t){
+    s+='<text x="'+(x0-9)+'" y="'+(Y(v)+4)+'" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink-3)">'+Math.round(v)+'</text>';}
+  [-36,-24,-12,0,12,24,36,48].forEach(function(t){
     s+='<line x1="'+X(t)+'" y1="'+y0+'" x2="'+X(t)+'" y2="'+y1+'" stroke="var(--grid)" stroke-width="1"></line>';
-    s+='<text x="'+X(t)+'" y="'+(y1+18)+'" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink-3)">'+t+'</text>';
-  });
+    s+='<text x="'+X(t)+'" y="'+(y1+18)+'" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink-3)">'+(t>0?"+"+t:t)+'</text>';});
   s+='<line x1="'+x0+'" y1="'+y1+'" x2="'+x1+'" y2="'+y1+'" stroke="var(--line-2)" stroke-width="1"></line>';
-  s+='<path d="'+path(CTRL.R,X,Y)+'" fill="none" stroke="var(--teal)" stroke-width="1.8" stroke-opacity="0.9"></path>';
-  s+='<path d="'+path(DEPR.R,X,Y)+'" fill="none" stroke="var(--plum)" stroke-width="1.8" stroke-dasharray="5 3"></path>';
-  var b=bestPt();
-  if(b&&key(b.di,b.ti,b.oi)!==key(st.di,st.ti,st.oi)){
-    s+='<path d="'+path(condSim(st.mat,b.di,b.ti,b.oi).R,X,Y)+'" fill="none" stroke="var(--gold)" stroke-width="1.4" stroke-opacity="0.45" stroke-dasharray="2 3"></path>';
-  }
-  s+='<path d="'+path(cur.R,X,Y)+'" fill="none" stroke="var(--gold)" stroke-width="2.6"></path>';
-  s+='<line x1="'+X(cur.tw)+'" y1="'+y0+'" x2="'+X(cur.tw)+'" y2="'+y1+'" stroke="var(--gold)" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"></line>';
-  s+='<text x="'+(X(cur.tw)+5)+'" y="'+(y0+11)+'" font-family="IBM Plex Sans JP, sans-serif" font-size="10.5" fill="var(--gold)">Wnt刺激</text>';
-  s+='<text x="'+x0+'" y="'+(y1+34)+'" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink-3)">TIME (h) &mdash; 欠乏開始 = 0</text>';
+  s+='<path d="'+pth(rn)+'" fill="none" stroke="var(--teal)" stroke-width="1.8" stroke-opacity="0.9"></path>';
+  s+='<path d="'+pth(rd)+'" fill="none" stroke="var(--plum)" stroke-width="1.8" stroke-dasharray="5 3"></path>';
+  if(rb)s+='<path d="'+pth(rb)+'" fill="none" stroke="var(--gold)" stroke-width="1.4" stroke-opacity="0.45" stroke-dasharray="2 3"></path>';
+  s+='<path d="'+pth(rc)+'" fill="none" stroke="var(--gold)" stroke-width="2.6"></path>';
+  s+='<line x1="'+X(0)+'" y1="'+y0+'" x2="'+X(0)+'" y2="'+y1+'" stroke="var(--gold)" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"></line>';
+  s+='<text x="'+(X(0)+5)+'" y="'+(y0+11)+'" font-family="IBM Plex Sans JP, sans-serif" font-size="10.5" fill="var(--gold)">Wnt刺激</text>';
+  s+='<line x1="'+X(-TDEPS[st.tdi])+'" y1="'+(y1-6)+'" x2="'+X(-TDEPS[st.tdi])+'" y2="'+y1+'" stroke="var(--plum)" stroke-width="1.4"></line>';
+  s+='<text x="'+X(-TDEPS[st.tdi])+'" y="'+(y1-10)+'" text-anchor="middle" font-family="IBM Plex Sans JP, sans-serif" font-size="10" fill="var(--plum)">欠乏開始</text>';
+  s+='<text x="'+x0+'" y="'+(y1+34)+'" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink-3)">RELATIVE TIME (h) &mdash; Wnt刺激 = 0</text>';
   s+='<text x="'+(x0-9)+'" y="'+(y0-8)+'" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink-3)">RLU</text>';
   $("curves").innerHTML=s;
-  var lg=[["var(--teal)","正常培地（対照）","solid"],["var(--plum)","バリン欠乏・補充なし","dashed"],
-          ["var(--gold)","現在の条件："+condLabel(st.di,st.ti,st.oi),"solid"]];
-  if(b&&key(b.di,b.ti,b.oi)!==key(st.di,st.ti,st.oi))lg.push(["var(--gold)","測定済みの最良条件","dotted"]);
-  $("legend").innerHTML=lg.map(function(l){
-    return '<span><i style="border-top-color:'+l[0]+';border-top-style:'+l[2]+'"></i>'+l[1]+'</span>';}).join("");
+  var lg='<span><i style="border-top-color:var(--teal)"></i>正常培地（対照）</span>'+
+         '<span><i style="border-top-color:var(--plum);border-top-style:dashed"></i>欠乏のみ・補充なし</span>'+
+         '<span><i style="border-top-color:var(--gold)"></i>現在の条件：'+condLabel(st.di,st.dti,st.tdi)+'（'+orderOf(st.dti)+'）</span>';
+  if(rb)lg+='<span><i style="border-top-color:var(--gold);border-top-style:dotted"></i>測定済みの最良条件</span>';
+  $("legend").innerHTML=lg;
 }
-
 function renderMetrics(){
-  var m=metrics(condSim(st.mat,st.di,st.ti,st.oi));
-  var sc=100*m.auc12/CTRLM.auc12;
-  var rows=[["立ち上がり t&frac12;",f1(m.thalf),"h"],["ピーク応答",f1(m.peak),"%"],
+  var w=WMULT[st.wi],tdep=TDEPS[st.tdi];
+  var rc=resp(curOf(st.mat,st.di,st.dti,st.tdi),st.probe,w,st.expo),m=metrics(rc);
+  var mc=metrics(resp(ctrlCore(tdep),st.probe,w,st.expo));
+  var sc=100*m.auc12/mc.auc12;
+  var rows=[["立ち上がり t&frac12;",f1(m.thalf),"h"],["ピーク応答",f1(m.peak),""],
             ["半値以上の持続時間",f1(m.dur),"h"],["AUC（刺激後0&ndash;48h）",Math.round(m.auc).toLocaleString(),""]];
   var h="";
   rows.forEach(function(r){h+='<div class="metric"><span class="k">'+r[0]+'</span><span class="v">'+r[1]+'<span class="u">'+r[2]+'</span></span></div>';});
-  h+='<div class="metric hero"><span class="k">持続応答スコア<br><span style="font-size:11px;color:var(--ink-3)">対照=100</span></span><span class="v">'+f1(sc)+'</span></div>';
+  h+='<div class="metric hero"><span class="k">持続応答スコア<br><span style="font-size:11px;color:var(--ink-3)">同一プローブの正常培地=100</span></span><span class="v">'+f1(sc)+'</span></div>';
   $("metrics").innerHTML=h;
 }
-
-function cellStyle(v,strong){
+/* --- 応答マップ --- */
+function cellStyle(v){
   var a,bg;
   if(v>=100){a=Math.min(1,(v-100)/45)*0.85+0.10;bg="color-mix(in srgb, var(--gold) "+Math.round(a*100)+"%, var(--surface))";}
   else{a=Math.min(1,(100-v)/60)*0.44+0.03;bg="color-mix(in srgb, var(--ink-3) "+Math.round(a*100)+"%, var(--surface))";}
   return {bg:bg, fg:(v>=100&&a>0.55)?"var(--surface)":"var(--ink)"};
 }
 function renderMaps(){
-  var g=grid(st.mat), gp=pts().length>=3?gpFit(pts()):null;
-  var wrap=$("maps");wrap.innerHTML="";
-  var nGo=0,nNo=0;
-  ORDERS.forEach(function(o,oi){
-    var box=el("div");
-    var t=el("div","map-t");t.innerHTML=o.label+'<span>ORDER '+(oi+1)+'</span>';
+  var g=grid(),gp=pts().length>=3?gpFit(pts()):null,wrap=$("maps");
+  wrap.innerHTML="";var nGo=0,nNo=0,i;
+  for(i=0;i<48;i++){if(g[i]>=100)nGo++;if(g[i]<85)nNo++;}
+  TDEPS.forEach(function(td,tdi){
+    var box=el("div"),t=el("div","map-t");
+    t.innerHTML='欠乏期間 '+td+' h<span>HISTORY '+(tdi+1)+'</span>';
     box.appendChild(t);
     var gr=el("div","map-grid");
     gr.appendChild(el("div","ax",""));
-    TSUPS.forEach(function(ts){gr.appendChild(el("div","ax",ts+"h"));});
+    DTS.forEach(function(d){gr.appendChild(el("div","ax",sgn(d)+"h"));});
     for(var di=3;di>=0;di--){
       gr.appendChild(el("div","ax row",DOSES[di]+""));
-      for(var ti=0;ti<4;ti++){
-        (function(di,ti){
-          var k=key(di,ti,oi),m=st.meas[k],tv=g[di*12+ti*3+oi],v,cls="cell";
+      for(var dti=0;dti<4;dti++){
+        (function(di,dti){
+          var k=key(di,dti,tdi),m=st.meas[k],tv=g[di*12+dti*3+tdi],v,cls="cell";
           if(st.revealed){v=tv;cls+=m?" meas":"";}
           else if(m){v=m.y;cls+=" meas";}
-          else if(gp){v=gpPred(gp,nrm(di,ti,oi)).mu;cls+=" est";}
-          else {v=100;cls+=" est";}
-          if(tv>=115)nGo++; if(tv<90)nNo++;
-          if(di===st.di&&ti===st.ti&&oi===st.oi)cls+=" sel";
-          var c=el("button",cls,Math.round(v)+"");
-          c.type="button";
-          var s=cellStyle(v);
-          c.style.background=s.bg;c.style.color=s.fg;
-          c.title=condLabel(di,ti,oi)+"｜"+(m?"実測 "+f1(m.y):"推定 "+f1(v));
-          c.onclick=function(){st.di=di;st.ti=ti;st.oi=oi;render();};
+          else if(gp){v=gpPred(gp,nrm(di,dti,tdi)).mu;cls+=" est";}
+          else{v=100;cls+=" est";}
+          if(di===st.di&&dti===st.dti&&tdi===st.tdi)cls+=" sel";
+          var c=el("button",cls,Math.round(v)+"");c.type="button";
+          var s=cellStyle(v);c.style.background=s.bg;c.style.color=s.fg;
+          c.title=condLabel(di,dti,tdi)+"（"+orderOf(dti)+"）｜"+(m?"実測 "+f1(m.y):"推定 "+f1(v));
+          c.onclick=function(){st.di=di;st.dti=dti;st.tdi=tdi;render();};
           gr.appendChild(c);
-        })(di,ti);
+        })(di,dti);
       }
     }
     box.appendChild(gr);
     var cap=el("div","ax");cap.style.cssText="justify-content:flex-start;margin-top:6px;font-size:10px";
-    cap.textContent="横=投与時点(h)　縦=投与量(mM)";
+    cap.textContent="横=補充タイミング(h, Wnt=0)　縦=投与量(mM)";
     box.appendChild(cap);
     wrap.appendChild(box);
   });
-  $("scaleBar").style.background="linear-gradient(90deg,"+
-    "color-mix(in srgb, var(--ink-3) 47%, var(--surface)),"+
-    "var(--surface),"+
-    "color-mix(in srgb, var(--gold) 95%, var(--surface)))";
+  $("scaleBar").style.background="linear-gradient(90deg,color-mix(in srgb, var(--ink-3) 47%, var(--surface)),var(--surface),color-mix(in srgb, var(--gold) 95%, var(--surface)))";
   $("mapGo").textContent=nGo+" 条件";
   $("mapNo").textContent=nNo+" 条件";
 }
-
+/* --- 提案 --- */
 function proposals(){
   var p=pts();if(p.length<3)return [];
-  var gp=gpFit(p),best=0;
-  p.forEach(function(q){if(q.y>best)best=q.y;});
-  var out=[],di,ti,oi;
-  for(di=0;di<4;di++)for(ti=0;ti<4;ti++)for(oi=0;oi<3;oi++){
-    if(st.meas[key(di,ti,oi)])continue;
-    var pr=gpPred(gp,nrm(di,ti,oi)),ei=Math.max(0,EI(pr.mu,pr.sd,best));
-    out.push({di:di,ti:ti,oi:oi,mu:pr.mu,sd:pr.sd,ei:ei,acq:ei+0.35*pr.sd});
+  var gp=gpFit(p),best=0;p.forEach(function(q){if(q.y>best)best=q.y;});
+  var out=[],di,dti,tdi;
+  for(di=0;di<4;di++)for(dti=0;dti<4;dti++)for(tdi=0;tdi<3;tdi++){
+    if(st.meas[key(di,dti,tdi)])continue;
+    var pr=gpPred(gp,nrm(di,dti,tdi)),ei=Math.max(0,EI(pr.mu,pr.sd,best));
+    out.push({di:di,dti:dti,tdi:tdi,mu:pr.mu,sd:pr.sd,ei:ei,acq:ei+0.25*pr.sd});
   }
   out.sort(function(a,b){return b.acq-a.acq;});
   return out;
 }
 function why(c){
-  var a=c.ei>=0.6*c.acq?"期待改善が最大。最適条件の絞り込みに効く。"
+  var a=c.ei>=0.55*c.acq?"期待改善が最大。最適条件の絞り込みに効く。"
                        :"不確実性が最大の領域。仮説の識別に効く（情報価値）。";
-  var b={pre:"補充からWnt刺激まで6h空け、回復直後の応答を見る。",
-         co:"補充とWnt刺激を同時に行い、回復途上の応答を見る。",
-         post:"Wnt刺激後に補充し、進行中の応答が戻るかを見る。"}[ORDERS[c.oi].k];
+  var b=DTS[c.dti]<0?"補充から"+(-DTS[c.dti])+"h後に刺激し、回復後の応答を見る。"
+       :(DTS[c.dti]===0?"補充と刺激を同時に行い、回復途上の応答を見る。"
+                       :"刺激後に補充し、進行中の応答が戻るかを見る。");
   var d=c.di===0?"低用量で回復閾値を跨ぐかを確認。":(c.di===3?"高用量側の頭打ち・副作用域を確認。":"");
-  var e=c.ti>=2?"欠乏を"+TSUPS[c.ti]+"h続けた履歴の効果を確認。":"";
+  var e=c.tdi===2?"欠乏36hの深い履歴でリバウンドが大きくなるかを確認。":(c.tdi===0?"浅い履歴では差が出にくいかを確認。":"");
   return a+" "+b+(d?" "+d:"")+(e?" "+e:"");
 }
 function renderProps(){
   var ps=proposals(),tb=$("props");tb.innerHTML="";
   ps.slice(0,3).forEach(function(c,i){
     var tr=el("tr",i===0?"top":"");
-    tr.innerHTML='<td class="rank">'+(i+1)+'</td>'+
-      '<td class="num">'+condLabel(c.di,c.ti,c.oi)+'</td>'+
+    tr.innerHTML='<td class="rank">'+(i+1)+'</td><td class="num">'+condLabel(c.di,c.dti,c.tdi)+'</td>'+
       '<td class="num">'+f1(c.mu)+' <span style="color:var(--ink-3)">&plusmn;'+f1(c.sd)+'</span></td>'+
-      '<td class="num">'+f1(c.ei)+'</td>'+
-      '<td class="num">'+f1(c.sd)+'</td>'+
-      '<td class="why">'+why(c)+'</td>';
+      '<td class="num">'+f1(c.ei)+'</td><td class="num">'+f1(c.sd)+'</td><td class="why">'+why(c)+'</td>';
     tb.appendChild(tr);
   });
   if(!ps.length){var tr=el("tr");tr.innerHTML='<td colspan="6" class="why">48条件すべて測定済み。</td>';tb.appendChild(tr);}
 }
 function renderStats(){
-  var n=pts().length,b=bestPt(),g=grid(st.mat);
+  var n=pts().length,b=bestPt();
   var red=st.foundAt!==null?Math.round((1-st.foundAt/48)*100)+"%":"探索中";
+  var P=PROBES[st.probe];
   var h="";
-  h+='<div class="stat"><div class="k">素材</div><div class="v" style="font-size:14px;line-height:1.5">'+MAT[st.mat].name+'</div></div>';
+  h+='<div class="stat"><div class="k">素材 / プローブ</div><div class="v" style="font-size:12.5px;line-height:1.6">'+MAT[st.mat].name+'<br><span style="color:var(--ink-3)">'+P.name.split("（")[0]+' ×'+WMULT[st.wi]+' / '+EXPO[st.expo].label+'</span></div></div>';
   h+='<div class="stat"><div class="k">測定済み条件</div><div class="v">'+n+' <small>/ 48</small></div></div>';
   h+='<div class="stat"><div class="k">最良の実測スコア</div><div class="v">'+(b?f1(b.y):"&mdash;")+'</div></div>';
-  h+='<div class="stat"><div class="k">最良条件</div><div class="v" style="font-size:12.5px;line-height:1.6">'+(b?condLabel(b.di,b.ti,b.oi):"&mdash;")+'</div></div>';
-  h+='<div class="stat"><div class="k">総当たり比の削減</div><div class="v" style="color:'+(st.foundAt!==null?"var(--go)":"var(--ink)")+'">'+red+
-     '</div><div class="k" style="text-transform:none;letter-spacing:0;margin-top:2px">'+
-     (st.foundAt!==null?st.foundAt+"件で最適域に到達":"最適域に未到達")+'</div></div>';
+  h+='<div class="stat"><div class="k">最良条件</div><div class="v" style="font-size:12px;line-height:1.6">'+(b?condLabel(b.di,b.dti,b.tdi):"&mdash;")+'</div></div>';
+  h+='<div class="stat"><div class="k">総当たり比の削減</div><div class="v" style="color:'+(st.foundAt!==null?"var(--go)":"var(--ink)")+'">'+red+'</div>'+
+     '<div class="k" style="text-transform:none;letter-spacing:0;margin-top:2px">'+(st.foundAt!==null?st.foundAt+"件で最適域に到達":"最適域に未到達")+'</div></div>';
   $("stats").innerHTML=h;
 }
 function renderVerify(){
-  var v=st.verify,box=$("verifyBox");
-  if(!v){box.innerHTML='<p class="note" style="margin:0">まだ再検証していません。下のボタンで最良条件を3反復（別日・別ウェル）測定します。</p>';}
+  var v=st.verify,box=$("verifyBox"),g=grid(),go=0,no=0,i;
+  for(i=0;i<48;i++){if(g[i]>=100)go++;if(g[i]<85)no++;}
+  if(!v)box.innerHTML='<p class="note" style="margin:0">まだ再検証していません。下のボタンで最良条件を3反復（別日・別ウェル）測定します。</p>';
   else{
-    var h='<div style="font-size:13px;margin-bottom:8px">条件：<b>'+condLabel(v.di,v.ti,v.oi)+'</b>（'+MAT[v.mat].name+'）</div>';
+    var h='<div style="font-size:13px;margin-bottom:8px">条件：<b>'+condLabel(v.di,v.dti,v.tdi)+'</b>（'+MAT[v.mat].name+' / '+PROBES[v.probe].name.split("（")[0]+' ×'+v.wm+'）</div>';
     v.reps.forEach(function(r,i){h+='<div class="rep"><span>反復 '+(i+1)+'（Day '+r.day+'・別ウェル）</span><span class="mono">'+f1(r.y)+'</span></div>';});
     h+='<div class="rep" style="border-bottom:none;padding-top:10px"><span>平均 &plusmn; SD</span><span class="mono">'+f1(v.mean)+' &plusmn; '+f1(v.sd)+'</span></div>';
     h+='<div class="rep" style="border-bottom:none;padding-top:0"><span>変動係数 CV</span><span class="mono">'+f1(v.cv)+' %</span></div>';
     h+='<div style="margin-top:14px"><span class="chip '+v.cls+'">'+v.verdict+'</span> <span class="note">'+v.reason+'</span></div>';
     box.innerHTML=h;
   }
-  var g=grid(st.mat),go=0,no=0,i;
-  for(i=0;i<48;i++){if(g[i]>=115)go++;if(g[i]<90)no++;}
-  var b=bestPt();
   var d="";
-  d+='<div class="metric"><span class="k">推奨条件（&ge;115）</span><span class="v">'+go+'<span class="u">条件</span></span></div>';
-  d+='<div class="metric"><span class="k">除外条件（&lt;90）</span><span class="v">'+no+'<span class="u">条件</span></span></div>';
+  d+='<div class="metric"><span class="k">回復域（&ge;100）</span><span class="v">'+go+'<span class="u">条件</span></span></div>';
+  d+='<div class="metric"><span class="k">非回復域（&lt;85）</span><span class="v">'+no+'<span class="u">条件</span></span></div>';
   d+='<div class="metric"><span class="k">再現性 CV</span><span class="v">'+(v?f1(v.cv):"&mdash;")+'<span class="u">%</span></span></div>';
   d+='<div class="metric"><span class="k">判定</span><span class="v" style="font-size:14px">'+(v?v.verdict:"&mdash;")+'</span></div>';
   $("deliver").innerHTML=d;
 }
-function render(){renderControls();renderTimeline();renderCurves();renderMetrics();renderMaps();renderProps();renderStats();renderVerify();}
+function render(){renderControls();renderTimeline();renderDR();renderCurves();renderMetrics();renderMaps();renderProps();renderStats();renderVerify();}
 
 /* ---------- 操作 ---------- */
-$("bNext").onclick=function(){var p=proposals();if(p.length)measure(p[0].di,p[0].ti,p[0].oi);};
-$("bSel").onclick=function(){measure(st.di,st.ti,st.oi);};
-$("bReveal").onclick=function(){
-  st.revealed=!st.revealed;
-  $("bReveal").textContent=st.revealed?"推定に戻す":"総当たり48条件で答え合わせ";
-  render();
+$("bNext").onclick=function(){var p=proposals();if(p.length)measure(p[0].di,p[0].dti,p[0].tdi);};
+$("bSel").onclick=function(){measure(st.di,st.dti,st.tdi);};
+$("bReveal").onclick=function(){st.revealed=!st.revealed;
+  $("bReveal").textContent=st.revealed?"推定に戻す":"総当たり48条件で答え合わせ";render();};
+$("bReset").onclick=function(){seed=20260101;st.note=false;seedRuns();
+  $("bReveal").textContent="総当たり48条件で答え合わせ";render();};
+$("bIdent").onclick=function(){
+  var d=drData();if(!d.B||!d.wStar)return;
+  var j=0,mn=1e9,i;
+  for(i=0;i<d.ws.length;i++){var q=Math.abs(d.ws[i]-d.wStar);if(q<mn){mn=q;j=i;}}
+  var obs=noisy(absResp(d.cc,d.wStar),false),A=d.A[j],B=d.B[j],sep=Math.abs(A-B);
+  var dA=Math.abs(obs-A),dB=Math.abs(obs-B),verdict,cls,text;
+  if(sep<2.5){verdict="識別不能";cls="re";text="この濃度でも2仮説の差がばらつきに埋もれます。反復を増やすか、別の濃度で測り直す必要があります。";}
+  else if(dA<0.28*sep){verdict="Emax低下";cls="re";text="実測 "+f1(obs)+" は仮説A（"+f1(A)+"）に一致。応答能力そのものが落ちており、感受性はほぼ変わっていません。";}
+  else if(dB<0.28*sep){verdict="EC50シフト";cls="re";text="実測 "+f1(obs)+" は仮説B（"+f1(B)+"）に一致。感受性が低下しており、濃度を上げれば応答は回復します。";}
+  else{verdict="複合";cls="go";text="実測 "+f1(obs)+" はA（"+f1(A)+"）とB（"+f1(B)+"）の中間。Emax低下と感受性低下が併存します。単一濃度では到達できない結論です。";}
+  st.ident={verdict:verdict,cls:cls,text:text};render();
 };
-$("bReset").onclick=function(){seed=20260101;seedRuns();$("bReveal").textContent="総当たり48条件で答え合わせ";render();};
 $("bVerify").onclick=function(){
   var b=bestPt();if(!b)return;
-  var reps=[],i,s=0;
-  for(i=0;i<3;i++){st.day++;reps.push({day:st.day,y:observe(st.mat,b.di,b.ti,b.oi,true)});}
+  var g=grid(),tv=g[b.di*12+b.dti*3+b.tdi],reps=[],i,s=0;
+  for(i=0;i<3;i++){st.day++;reps.push({day:st.day,y:noisy(tv,true)});}
   reps.forEach(function(r){s+=r.y;});
-  var mean=s/3,vv=0;
-  reps.forEach(function(r){vv+=(r.y-mean)*(r.y-mean);});
-  var sd=Math.sqrt(vv/2),cv=100*sd/mean;
-  var verdict,cls,reason;
-  if(mean>=115&&cv<15){verdict="Go";cls="go";reason="対照を有意に上回り、日間差を含めても再現する。動物試験・別細胞への次段階検証へ。";}
-  else if(mean<100){verdict="No-Go";cls="nogo";reason="対照を上回らない。この素材・この経路では除外条件として報告する。";}
-  else{verdict="Re-design";cls="re";reason="効果はあるが判定基準に届かない。用量・時点を細かく刻んで再設計する。";}
-  st.verify={mat:st.mat,di:b.di,ti:b.ti,oi:b.oi,reps:reps,mean:mean,sd:sd,cv:cv,verdict:verdict,cls:cls,reason:reason};
+  var mean=s/3,vv=0;reps.forEach(function(r){vv+=(r.y-mean)*(r.y-mean);});
+  var sd=Math.sqrt(vv/2),cv=100*sd/mean,verdict,cls,reason;
+  if(mean>=100&&cv<15){verdict="Go";cls="go";reason="対照と同等以上まで回復し、日間差を含めても再現する。動物試験・別細胞への次段階検証へ。";}
+  else if(mean<85){verdict="No-Go";cls="nogo";reason="対照の85%に届かない。この素材・このプローブ条件では非回復条件として報告する。";}
+  else{verdict="Re-design";cls="re";reason="効果はあるが判定基準に届かない。用量・タイミング・作用濃度を刻んで再設計する。";}
+  st.verify={mat:st.mat,probe:st.probe,wm:WMULT[st.wi],di:b.di,dti:b.dti,tdi:b.tdi,
+             reps:reps,mean:mean,sd:sd,cv:cv,verdict:verdict,cls:cls,reason:reason};
   render();
 };
-
 seedRuns();render();
 })();
 </script>
