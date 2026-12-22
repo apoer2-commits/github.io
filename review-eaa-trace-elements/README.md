@@ -9,6 +9,8 @@
 | `04_manuscript_v4_en.md` | 第4稿（A案: 組成→帰属を主軸、文献63件）。`v4/build.py` で生成 |
 | `05_changes_v4_ja.md` | 第4稿（Claude 版）の変更点と残りの [要確認] |
 | `06_evaluation_v4_ja.md` | ユーザー提供の第4稿 PDF の評価 |
+| `07_manuscript_v5_en.md` | 第5稿（ユーザーの第4稿を土台に評価の指摘を反映、Table S1 付き、文献58件）。`v5/build.py` で生成 |
+| `08_changes_v5_ja.md` | 第5稿の変更点と残りの [要確認] |
 | `v4/` | 第4稿の生成元（`manuscript_src.md`、`refs.py`、`build.py`） |
 | `references_verified.md` | PubMed で実在と抄録を確認した文献の注釈付きリスト、未検証文献の一覧 |
 
