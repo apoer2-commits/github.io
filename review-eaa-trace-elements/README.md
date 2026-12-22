@@ -5,6 +5,10 @@
 | `00_plan_ja.md` | 執筆計画（中心主張、新規性、投稿先候補、構成、検索式、抽出項目、役割、工程） |
 | `01_manuscript_draft_en.md` | 英文ドラフト v0.1（全章、Table 1–3、文献36件） |
 | `02_reviewer_simulation_ja.md` | 査読者視点の批判と対応方針 |
+| `03_evaluation_v3_ja.md` | 第3稿（ユーザー提供 PDF）の評価 |
+| `04_manuscript_v4_en.md` | 第4稿（A案: 組成→帰属を主軸、文献63件）。`v4/build.py` で生成 |
+| `05_changes_v4_ja.md` | 第4稿の変更点と残りの [要確認] |
+| `v4/` | 第4稿の生成元（`manuscript_src.md`、`refs.py`、`build.py`） |
 | `references_verified.md` | PubMed で実在と抄録を確認した文献の注釈付きリスト、未検証文献の一覧 |
 
 本文中の `[要確認: …]` は著者の確認が必要な箇所、`[REF: …]` は未検証の引用です。
