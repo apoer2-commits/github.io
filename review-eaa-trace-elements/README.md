@@ -7,7 +7,8 @@
 | `02_reviewer_simulation_ja.md` | 査読者視点の批判と対応方針 |
 | `03_evaluation_v3_ja.md` | 第3稿（ユーザー提供 PDF）の評価 |
 | `04_manuscript_v4_en.md` | 第4稿（A案: 組成→帰属を主軸、文献63件）。`v4/build.py` で生成 |
-| `05_changes_v4_ja.md` | 第4稿の変更点と残りの [要確認] |
+| `05_changes_v4_ja.md` | 第4稿（Claude 版）の変更点と残りの [要確認] |
+| `06_evaluation_v4_ja.md` | ユーザー提供の第4稿 PDF の評価 |
 | `v4/` | 第4稿の生成元（`manuscript_src.md`、`refs.py`、`build.py`） |
 | `references_verified.md` | PubMed で実在と抄録を確認した文献の注釈付きリスト、未検証文献の一覧 |
 
