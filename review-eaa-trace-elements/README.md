@@ -12,6 +12,7 @@
 | `07_manuscript_v5_en.md` | 第5稿（ユーザーの第4稿を土台に評価の指摘を反映、Table S1 付き、文献58件）。`v5/build.py` で生成 |
 | `08_changes_v5_ja.md` | 第5稿の変更点と残りの [要確認] |
 | `09_evaluation_v5_ja.md` | 著者版第5稿 PDF の評価（ほぼ投稿可能） |
+| `10_evaluation_v9_ja.md` | 著者版第9稿 PDF の評価（主題変更の確認、人による抽出確認が必要） |
 | `v4/` | 第4稿の生成元（`manuscript_src.md`、`refs.py`、`build.py`） |
 | `references_verified.md` | PubMed で実在と抄録を確認した文献の注釈付きリスト、未検証文献の一覧 |
 
