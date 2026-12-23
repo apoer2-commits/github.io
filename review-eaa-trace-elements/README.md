@@ -14,6 +14,8 @@
 | `09_evaluation_v5_ja.md` | 著者版第5稿 PDF の評価（ほぼ投稿可能） |
 | `10_evaluation_v9_ja.md` | 著者版第9稿 PDF の評価（主題変更の確認、人による抽出確認が必要） |
 | `11_evaluation_v10_ja.md` | 著者版第10稿 PDF の評価（RoB 2 追加。人による抽出・RoB 2 の確認が未了） |
+| `12_manuscript_v11_en.md` | 第11稿（第10稿に評価を反映。本文の原稿は `v11/body.md`） |
+| `13_changes_v11_ja.md` | 第11稿の変更点と、投稿前に著者がすること |
 | `v4/` | 第4稿の生成元（`manuscript_src.md`、`refs.py`、`build.py`） |
 | `references_verified.md` | PubMed で実在と抄録を確認した文献の注釈付きリスト、未検証文献の一覧 |
 
