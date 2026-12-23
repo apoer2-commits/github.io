@@ -17,6 +17,7 @@
 | `12_manuscript_v11_en.md` | 第11稿（第10稿に評価を反映。本文の原稿は `v11/body.md`） |
 | `13_changes_v11_ja.md` | 第11稿の変更点と、投稿前に著者がすること |
 | `14_evaluation_v12_ja.md` | 著者版第12稿 PDF の評価（投稿可能な水準。AI開示の完成が必須） |
+| `15_evaluation_v13_ja.md` | 著者版第13稿 PDF の評価（第8節の新設で文献144件。短縮と自己引用の整理を推奨） |
 | `v4/` | 第4稿の生成元（`manuscript_src.md`、`refs.py`、`build.py`） |
 | `references_verified.md` | PubMed で実在と抄録を確認した文献の注釈付きリスト、未検証文献の一覧 |
 
